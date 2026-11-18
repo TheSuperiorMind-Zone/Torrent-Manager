@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ac-mod-linux-workbench": {
+      "command": "python3",
+      "args": ["/ABSOLUTE/PATH/TO/Tools-mod-AC-Rogue-only-for-ChatGPT/mcp_server.py"],
+      "env": {"ACWB_VAULT": "/ABSOLUTE/PATH/TO/AC_Mod_Vault"}
+    }
+  }
+}
