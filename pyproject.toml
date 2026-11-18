@@ -1,0 +1,8 @@
+[project]
+name = "ac-mod-linux-workbench"
+version = "1.3.0"
+description = "Persistent local Vault and verified EXE/Forge v27 editing tools"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "TheSuperiorMind-Zone" }]
+dependencies = []
