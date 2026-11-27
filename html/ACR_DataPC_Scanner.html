@@ -29,7 +29,7 @@ async function parseForge(file){
   const fh=await slice(file,off,FSH,"Fileset header"),fd=new DataView(fh.buffer),count=fd.getInt32(0,true),next=num(fd.getBigInt64(16,true),"Next fileset"),names=num(fd.getBigUint64(32,true),"Names offset");
   if(count<0||count>2e5)throw Error("Fileset count bất thường");const desc=off+FSH;range(desc,count*ER,file.size,"Descriptors");range(names,count*NR,file.size,"Name records");
   for(let base=0;base<count;base+=2048){let n=Math.min(2048,count-base),[db,nb]=await Promise.all([slice(file,desc+base*ER,n*ER,"Descriptors"),slice(file,names+base*NR,n*NR,"Name records")]),dd=new DataView(db.buffer),nd=new DataView(nb.buffer);
-   for(let j=0;j<n;j++){let x=j*ER,y=j*NR,data=num(dd.getBigInt64(x,true),"Entry offset"),id=num(dd.getBigUint64(x+8,true),"File ID"),size=dd.getInt32(x+16,true);if(size<0)throw Error("Entry size âm");range(data,size,file.size,"Entry data");
+   for(let j=0;j<n;j++){let x=j*ER,y=j*NR,data=num(dd.getBigInt64(x,true),"Entry offset"),id="0x"+dd.getBigUint64(x+8,true).toString(16).toUpperCase(),size=dd.getInt32(x+16,true);if(size<0)throw Error("Entry size âm");range(data,size,file.size,"Entry data");
     entries.push({index:entries.length,name:cstr(nb.subarray(y+44,y+44+0x80)),offset:data,size,recordSize:nd.getInt32(y,true),type:nd.getInt32(y+40,true),fileId:id,descriptorOffset:desc+(base+j)*ER,nameRecordOffset:names+(base+j)*NR,filesetOffset:off});}
    $("status").textContent=file.name+": index "+(base+n).toLocaleString()+"/"+count.toLocaleString();await new Promise(r=>setTimeout(r,0));
   }off=next;
@@ -48,7 +48,7 @@ function render(){let q=$("q").value.toLowerCase(),w=$("which").value,rows=all.f
 $("q").oninput=render;
 $("extract").onclick=()=>{if(!selected)return;let p=archives[selected.archiveIndex],b=p.file.slice(selected.offset,selected.offset+selected.size),a=document.createElement("a"),u=URL.createObjectURL(b);a.href=u;a.download="entry_"+selected.index+"_"+selected.name.split(/[\\/]/).pop().replace(/[^\\w.-]/g,"_");a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)};
 function save(s,n,type){let u=URL.createObjectURL(new Blob(["\\uFEFF",s],{type})),a=document.createElement("a");a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
-function rowsExport(){return all.map(e=>({archive:e.archiveName,index:e.index,name:e.name,extension:ext(e.name),offset:e.offset,size:e.size,type:e.type,fileId:hex(e.fileId)}))}
+function rowsExport(){return all.map(e=>({archive:e.archiveName,index:e.index,name:e.name,extension:ext(e.name),offset:e.offset,size:e.size,type:e.type,fileId:e.fileId}))}
 $("csv").onclick=()=>{let r=rowsExport(),k=Object.keys(r[0]||{}),cell=x=>'"'+String(x??"").replace(/"/g,'""')+'"';save([k.join(","),...r.map(x=>k.map(y=>cell(x[y])).join(","))].join("\r\n"),"ACR_DataPC_Index.csv","text/csv;charset=utf-8")};
 $("json").onclick=()=>save(JSON.stringify({generatedAt:new Date().toISOString(),archives:archives.map(p=>({name:p.file.name,bytes:p.file.size,version:p.version,entries:p.entries.length,filesets:p.filesets})),entries:rowsExport()},null,2),"ACR_DataPC_Index.json","application/json");
 $("txt").onclick=()=>save(["AC ROGUE FORGE SCAN",...archives.map(p=>p.file.name+" | "+fmt(p.file.size)+" | v"+p.version+" | "+p.entries.length+" entries"),"",...all.map(e=>"["+e.archiveName+" #"+e.index+"] "+e.name+" | "+e.size+" bytes | "+hex(e.offset)+" | type "+e.type+" | "+hex(e.fileId))].join("\n"),"ACR_DataPC_Scan.txt","text/plain");
