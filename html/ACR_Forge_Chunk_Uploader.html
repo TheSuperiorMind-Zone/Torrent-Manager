@@ -85,15 +85,16 @@ $("upload").onclick=async()=>{
   if(total>limit)throw Error("Tổng file "+fmt(total)+" vượt ngưỡng an toàn 1,8 GiB cho một commit.");
   if(files.some(f=>!f.size))throw Error("Có file rỗng.");
   log("Kiểm tra token và repository...");
-  const user=await (async()=>{const res=await fetch(API+"/user",{headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json"}});if(!res.ok)throw Error("Token không hợp lệ hoặc thiếu quyền đọc user (HTTP "+res.status+").");return res.json()})();
-  log("Đã xác thực GitHub: "+user.login);
+  const repoInfo=await api(repo,token,"");
+  log("Đã xác thực repository: "+repoInfo.full_name+" (private="+repoInfo.private+")");
+  if(!repoInfo.private)throw Error("Repository này không ở chế độ private.");
   const mainRef=await api(repo,token,"/git/ref/heads/main");
   const baseSha=mainRef.object.sha;
   const mainCommit=await api(repo,token,"/git/commits/"+baseSha);
   const baseTree=mainCommit.tree.sha;
   const batch=new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14)+"-"+Math.random().toString(36).slice(2,7);
   const chunkMiB=Number($("chunk").value),chunkBytes=chunkMiB*1024*1024;
-  const tree=[],manifest={format:"ACR_FORGE_CHUNKS_V1",batch_id:batch,created_at:new Date().toISOString(),uploader:user.login,source_branch:branch,chunk_size:chunkBytes,files:[]};
+  const tree=[],manifest={format:"ACR_FORGE_CHUNKS_V1",batch_id:batch,created_at:new Date().toISOString(),source_branch:branch,chunk_size:chunkBytes,files:[]};
   let done=0,totalChunks=files.reduce((n,f)=>n+Math.ceil(f.size/chunkBytes),0),chunkIndex=0;
   $("progress").max=totalChunks+2;
   for(let fi=0;fi<files.length;fi++){
