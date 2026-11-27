@@ -62,8 +62,10 @@ jobs:
       - name: Create release on main and attach edited Forge files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
         run: |
-          TAG="${{ inputs.release_tag }}"
+          TAG="$RELEASE_TAG"
           if [[ ! "$TAG" =~ ^acr-forge-[A-Za-z0-9._-]+$ ]]; then
             echo "Release tag must begin with acr-forge-" >&2
             exit 1
@@ -76,5 +78,5 @@ jobs:
           gh release create "$TAG" "${FILES[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "${{ inputs.release_title }}" \
+            --title "$RELEASE_TITLE" \
             --notes "Edited Assassin's Creed Rogue Forge assets. Generated from validated chunk uploads; source repository files remain unchanged."
