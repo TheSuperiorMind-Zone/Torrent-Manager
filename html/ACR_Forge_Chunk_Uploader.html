@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACR Forge Chunk Uploader</title>
+<style>
+:root{color-scheme:dark;--panel:#121d2a;--line:#294158;--text:#e7eef7;--muted:#91a2b6;--accent:#62c2d1;--warn:#edbd65;--good:#70d2a0;--bad:#ef8c83}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#09121c,#122235);color:var(--text);font:14px/1.5 system-ui,Segoe UI,Arial}main{max-width:950px;margin:auto;padding:24px}h1{font-size:25px;margin:5px 0}h2{font-size:17px}p{color:var(--muted)}section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}label{display:block;color:#b7c8d8;font-size:12px;margin-bottom:5px}input,select{background:#0b1724;color:var(--text);border:1px solid var(--line);padding:10px;border-radius:8px;max-width:100%}input[type=text],input[type=password]{width:100%}input[type=file]{width:100%}button{background:#17364d;color:var(--text);border:1px solid #3a5b76;padding:10px 15px;border-radius:9px;font-weight:700;cursor:pointer}button.primary{background:#15576a;border-color:#267e91}button:disabled{opacity:.45;cursor:not-allowed}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{min-width:0}#status{color:var(--accent);min-height:24px;white-space:pre-wrap}progress{width:100%;height:12px;accent-color:var(--accent)}.note{border-left:3px solid var(--warn);background:#3a2e1744;padding:10px 12px;color:#ddcba7;border-radius:4px}.ok{color:var(--good)}.err{color:var(--bad)}#log{max-height:240px;overflow:auto;background:#0a141f;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,Consolas;white-space:pre-wrap}.pill{border:1px solid #34516c;color:#b4d4e1;padding:3px 8px;border-radius:30px;font-size:11px}@media(max-width:640px){main{padding:12px}.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<div class="pill">PRIVATE REPO · GITHUB REST · CLIENT-SIDE CHUNKING</div>
+<h1>AC Rogue — Forge Chunk Uploader</h1>
+<p>Chia DataPC thành các mảnh nhỏ, upload từng mảnh lên nhánh phụ của kho riêng tư, rồi tạo manifest để GitHub Actions ghép và quét Forge. Tệp gốc không bị chỉnh sửa trên máy.</p>
+<section>
+<h2>1. Kết nối kho riêng tư</h2>
+<div class="grid">
+ <div class="field"><label>GitHub repository (owner/name)</label><input id="repo" type="text" value="TheSuperiorMind-Zone/Tools-mod-AC-Rogue-only-for-ChatGPT"></div>
+ <div class="field"><label>Nhánh nhận chunks</label><input id="branch" type="text" value="forge-ingest"></div>
+</div>
+<div class="field" style="margin-top:12px"><label>Fine-grained Personal Access Token — chỉ lưu trong bộ nhớ tab</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_..."></div>
+<p class="muted">Token cần quyền <b>Contents: Read and write</b> cho riêng repository này. Không gửi token cho ChatGPT và không nhập token vào trang web khác. Khi đóng tab, trường token sẽ mất.</p>
+</section>
+<section>
+<h2>2. Chọn tệp cần chuyển</h2>
+<input id="files" type="file" multiple accept=".forge,.data,.exe,application/octet-stream">
+<div id="fileList" class="muted" style="margin-top:8px">Chưa chọn file.</div>
+<div class="row" style="margin-top:12px">
+ <div><label>Chunk size</label><select id="chunk"><option value="16">16 MiB (an toàn hơn cho mạng chậm)</option><option value="24" selected>24 MiB (khuyến nghị)</option><option value="32">32 MiB</option><option value="40">40 MiB</option></select></div>
+ <div class="grow"><label>Giới hạn commit của phiên</label><div class="muted">Tối đa 1,8 GiB tổng dữ liệu mỗi lần upload</div></div>
+</div>
+</section>
+<section>
+<h2>3. Upload chunks lên nhánh phụ</h2>
+<div class="note">Mỗi chunk được lưu thành một Git blob nhỏ hơn giới hạn 100 MiB. HTML sẽ tạo một commit trên nhánh <code>forge-ingest</code>, với manifest gồm tên file, đường dẫn chunk, kích thước và SHA-256 từng chunk. Không đặt tệp DataPC nguyên khối vào nhánh main.</div>
+<div class="row" style="margin-top:12px"><button id="upload" class="primary" disabled>Chia nhỏ và upload lên GitHub</button><button id="cancel" disabled>Hủy</button></div>
+<progress id="progress" value="0" max="1"></progress>
+<div id="status">Sẵn sàng.</div>
+<div id="log">Nhật ký upload sẽ xuất hiện ở đây.</div>
+</section>
+<section>
+<h2>4. Ghép và quét</h2>
+<p>Sau khi upload hoàn tất, vào tab <b>Actions → Forge intake and scan → Run workflow</b>. Chọn branch <code>forge-ingest</code>. Workflow sẽ tải chunks, xác minh checksum, ghép lại trên runner và tạo artifact <code>forge-index-report</code> chỉ chứa metadata, không chứa archive gốc.</p>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const API="https://api.github.com";
+let cancelRequested=false, busy=false;
+function log(s){const box=$("log");if(box.textContent==="Nhật ký upload sẽ xuất hiện ở đây.")box.textContent="";box.textContent+=s+"\n";box.scrollTop=box.scrollHeight}
+function fmt(n){let u=["B","KiB","MiB","GiB"],i=0;while(n>=1024&&i<3){n/=1024;i++}return n.toFixed(i?2:0)+" "+u[i]}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function safeBranch(s){if(!/^[A-Za-z0-9._/-]{1,180}$/.test(s)||s.includes("..")||s.endsWith("/")||s.startsWith("/"))throw Error("Tên branch không hợp lệ.");return s}
+function safeRepo(s){if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(s))throw Error("Repository phải có dạng owner/name.");return s}
+function b64(bytes){let out="";for(let i=0;i<bytes.length;i+=0x8000)out+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(out)}
+async function sha256(bytes){const d=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function api(repo,token,path,method="GET",body=null){
+ const opt={method,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"}};
+ if(body!==null){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body)}
+ let last;
+ for(let tries=0;tries<4;tries++){
+  if(cancelRequested)throw Error("Đã hủy theo yêu cầu.");
+  try{
+   const res=await fetch(API+"/repos/"+repo+path,opt);
+   const txt=await res.text();let data={};try{data=txt?JSON.parse(txt):{}}catch{data={message:txt.slice(0,800)}}
+   if(res.ok)return data;
+   const msg=data.message||("HTTP "+res.status);
+   if((res.status===429||res.status>=500)&&tries<3){log("API tạm lỗi ("+res.status+"), thử lại lần "+(tries+2)+"/4");await sleep(1500*(tries+1));continue}
+   throw Error("GitHub API "+res.status+": "+msg);
+  }catch(e){last=e;if(cancelRequested)throw e;if((e instanceof TypeError||/network|fetch/i.test(e.message))&&tries<3){log("Mạng/timeout: thử lại "+(tries+2)+"/4");await sleep(1500*(tries+1));continue}throw e}
+ }
+ throw last||Error("API request thất bại");
+}
+function setStatus(s){$("status").textContent=s}
+function updateFiles(){
+ const fs=[...$("files").files],total=fs.reduce((n,f)=>n+f.size,0);
+ $("fileList").textContent=fs.length?fs.map(f=>f.name+" · "+fmt(f.size)).join("\n")+"\nTổng: "+fmt(total):"Chưa chọn file.";
+ $("upload").disabled=!fs.length||busy;
+}
+$("files").onchange=updateFiles;
+$("cancel").onclick=()=>{cancelRequested=true;setStatus("Đang dừng sau request hiện tại...")};
+$("upload").onclick=async()=>{
+ const files=[...$("files").files];if(!files.length||busy)return;
+ busy=true;cancelRequested=false;$("upload").disabled=true;$("cancel").disabled=false;$("progress").value=0;
+ try{
+  if(!crypto?.subtle)throw Error("Trình duyệt không hỗ trợ WebCrypto SHA-256. Dùng Chrome hoặc Edge mới.");
+  const repo=safeRepo($("repo").value.trim()),branch=safeBranch($("branch").value.trim()),token=$("token").value.trim();
+  if(!token)throw Error("Chưa nhập token.");
+  const total=files.reduce((n,f)=>n+f.size,0),limit=1.8*1024*1024*1024;
+  if(total>limit)throw Error("Tổng file "+fmt(total)+" vượt ngưỡng an toàn 1,8 GiB cho một commit.");
+  if(files.some(f=>!f.size))throw Error("Có file rỗng.");
+  log("Kiểm tra token và repository...");
+  const user=await (async()=>{const res=await fetch(API+"/user",{headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json"}});if(!res.ok)throw Error("Token không hợp lệ hoặc thiếu quyền đọc user (HTTP "+res.status+").");return res.json()})();
+  log("Đã xác thực GitHub: "+user.login);
+  const mainRef=await api(repo,token,"/git/ref/heads/main");
+  const baseSha=mainRef.object.sha;
+  const mainCommit=await api(repo,token,"/git/commits/"+baseSha);
+  const baseTree=mainCommit.tree.sha;
+  const batch=new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14)+"-"+Math.random().toString(36).slice(2,7);
+  const chunkMiB=Number($("chunk").value),chunkBytes=chunkMiB*1024*1024;
+  const tree=[],manifest={format:"ACR_FORGE_CHUNKS_V1",batch_id:batch,created_at:new Date().toISOString(),uploader:user.login,source_branch:branch,chunk_size:chunkBytes,files:[]};
+  let done=0,totalChunks=files.reduce((n,f)=>n+Math.ceil(f.size/chunkBytes),0),chunkIndex=0;
+  $("progress").max=totalChunks+2;
+  for(let fi=0;fi<files.length;fi++){
+   const file=files[fi],fileDir="incoming/"+batch+"/file-"+String(fi+1).padStart(2,"0");
+   const meta={name:file.name,size:file.size,last_modified:file.lastModified,chunks:[]};
+   log("Bắt đầu "+file.name+" ("+fmt(file.size)+")");
+   let part=0;
+   for(let start=0;start<file.size;start+=chunkBytes){
+    if(cancelRequested)throw Error("Upload đã bị hủy.");
+    const end=Math.min(start+chunkBytes,file.size),buf=await file.slice(start,end).arrayBuffer(),bytes=new Uint8Array(buf);
+    const checksum=await sha256(buf);
+    const path=fileDir+"/part-"+String(part).padStart(5,"0")+".bin";
+    setStatus("Upload "+file.name+" — chunk "+(part+1)+"/"+Math.ceil(file.size/chunkBytes)+" · "+fmt(bytes.length));
+    const blob=await api(repo,token,"/git/blobs","POST",{content:b64(bytes),encoding:"base64"});
+    tree.push({path,mode:"100644",type:"blob",sha:blob.sha});
+    meta.chunks.push({path,size:bytes.length,sha256:checksum,blob_sha:blob.sha});
+    part++;chunkIndex++;done++;$("progress").value=done;
+    log("✓ "+path+" · "+fmt(bytes.length)+" · "+blob.sha.slice(0,12));
+    await sleep(100);
+   }
+   manifest.files.push(meta);
+  }
+  const manifestText=JSON.stringify(manifest,null,2);
+  const manifestBlob=await api(repo,token,"/git/blobs","POST",{content:manifestText,encoding:"utf-8"});
+  tree.push({path:"manifest.json",mode:"100644",type:"blob",sha:manifestBlob.sha});
+  $("progress").value=totalChunks+1;setStatus("Đang tạo tree và commit trên nhánh phụ...");
+  const newTree=await api(repo,token,"/git/trees","POST",{base_tree:baseTree,tree});
+  const commit=await api(repo,token,"/git/commits","POST",{message:"Stage Forge chunks "+batch,tree:newTree.sha,parents:[baseSha]});
+  let branchState;
+  try{branchState=await api(repo,token,"/git/ref/heads/"+encodeURIComponent(branch))}catch(e){if(!/404/.test(e.message))throw e}
+  if(branchState?.object?.sha){
+   await api(repo,token,"/git/refs/heads/"+branch,"PATCH",{sha:commit.sha,force:true});
+  }else{
+   await api(repo,token,"/git/refs","POST",{ref:"refs/heads/"+branch,sha:commit.sha});
+  }
+  $("progress").value=totalChunks+2;
+  setStatus("HOÀN TẤT — "+files.length+" file, "+totalChunks+" chunks đã lên branch "+branch+".");
+  log("Commit: "+commit.sha);
+  log("Manifest: manifest.json ("+manifest.files.length+" files)");
+  log("Mở GitHub Actions → Forge intake and scan → Run workflow → source_branch="+branch);
+  $("status").innerHTML='<span class="ok">'+$("status").textContent+'</span>';
+ }catch(e){setStatus("LỖI: "+e.message);log("ERROR: "+e.message);console.error(e)}
+ finally{busy=false;$("upload").disabled=!$("files").files.length;$("cancel").disabled=true;cancelRequested=false}
+};
+</script></main></body></html>
