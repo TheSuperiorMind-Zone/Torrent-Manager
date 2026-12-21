@@ -1,72 +1,62 @@
-# AC Mod Linux Workbench
+# Torrent Manager
 
-**Version 1.3.0** — persistent local Vault and verified EXE / Forge v27 editing pipeline.
+**Torrent Manager** is a two-app Android toolkit published by **The Superior Mind-Zone** for video archiving and selected BitTorrent downloads.
 
-## Source tree
+> © Copyright by The Superior Mind-Zone
 
-- `acwb.py` — CLI
-- `acwb_lib/vault.py` — persistent Vault, import, backups, hashes and SQLite history
-- `acwb_lib/pe.py` — PE32/PE32+ inspection and fixed-length expected-byte patching
-- `acwb_lib/forge_v27.py` — Forge v27 index parser, extraction, entry replacement and round-trip check
-- `acwb_lib/build.py` — game build folder and ZIP assembly
-- `mcp_server.py` — newline-delimited JSON-RPC MCP stdio server (14 tools)
-- `tests/` — synthetic PE/Forge fixtures and Vault/MCP tests
-- `docs/` — setup and architecture notes
-- `html/ACR_Forge_Chunk_Uploader.html` — browser-side chunk uploader for large Forge files
-- `tools/forge_pipeline.py` — chunk assembler, SHA-256 verifier and Forge v27 index scanner
-- `.github/workflows/forge-intake.yml` — manual assemble/scan workflow
-- `.github/workflows/forge-publish-release.yml` — publishes only validated `*_edited.forge` assets as a GitHub Release
+## Applications
 
-## Install
+| App | Version | Role | Minimum Android |
+|---|---:|---|---:|
+| [Escaper](Escaper/README.md) | 1.4.1 | Create a smaller MP4 archive copy, generate BitTorrent v1 torrent files and Magnet URIs, and verify file pieces. | Android 7.0 / API 24 |
+| [Mystery Gift Lucky](Mystery-Gift-Lucky/README.md) | 1.2 | Open Magnet URIs or torrent files, select individual videos from a multi-file torrent, and download them. | Android 9 / API 28 |
 
-Python 3.10+; standard library only.
+The apps are independent. Escaper prepares video archive copies and torrent metadata. Mystery Gift Lucky downloads selected files from a torrent source.
 
-```bash
-git clone https://github.com/TheSuperiorMind-Zone/Tools-mod-AC-Rogue-only-for-ChatGPT.git
-cd Tools-mod-AC-Rogue-only-for-ChatGPT
-chmod +x run.sh
-export ACWB_VAULT="$HOME/AC_Mod_Vault"
-./run.sh init
-./run.sh project-create ACR
-./run.sh import ACR /path/to/ACC.exe
-./run.sh import ACR /path/to/DataPC.forge
-./run.sh import ACR /path/to/DataPC_extra_chr.forge
-```
+## Downloads
 
-Imported files are copied into `original/` and `work/`. After importing once, all edits use the Vault work copies; the game files do not need to be re-uploaded to a chat for every operation, provided the tool host can access this same Vault.
+The APKs are intended to be attached as separate assets to a GitHub Release:
 
-## Examples
+- `Escaper.apk`
+- `Mystery Gift Lucky.apk`
+- `SHA256SUMS.txt`
 
-```bash
-./run.sh files ACR
-./run.sh pe-inspect ACR ACC.exe
-./run.sh forge-inspect ACR DataPC.forge
-./run.sh forge-list ACR DataPC_extra_chr.forge --contains broom
-./run.sh forge-extract ACR DataPC.forge --entry "EXACT/RESOURCE/NAME" --output raw.bin
-./run.sh forge-replace-file ACR DataPC.forge --entry "EXACT/RESOURCE/NAME" --source-file ./edited_blob.bin
-./run.sh build ACR --exe ACC.exe --datapc DataPC.forge --extra DataPC_extra_chr.forge --out ./ACR_Mod_Build
-python3 -m unittest discover -v
-```
+See the [Releases page](https://github.com/TheSuperiorMind-Zone/Tools-mod-AC-Rogue-only-for-ChatGPT/releases). Until the APK files are attached there, the repository should be treated as documentation and release metadata only.
 
-PE byte patches require an exact expected-byte sequence and a known file offset. The tool does not discover gameplay logic or generate assembly patches automatically. Forge replacement handles archive entry placement/index updates; it does not decode or convert mesh, texture, animation or audio payload formats. A round-trip-valid archive still requires in-game testing.
+## Compatibility
 
-## Large Forge transfer path (private repository)
+- **Escaper:** Android 7.0 (API 24) or later.
+- **Mystery Gift Lucky:** Android 9 (API 28) or later; the supplied APK contains ARMv7 and ARM64 native libraries.
+- Actual codec support, background-task behavior, storage availability, trackers, peers, and network conditions depend on the device and environment.
 
-This repository is private. For large archives, use the browser-side uploader instead of the GitHub web file upload:
+## Repository contents
 
-1. Open `html/ACR_Forge_Chunk_Uploader.html` locally in Chrome or Edge.
-2. Create a fine-grained PAT limited to this repository with **Contents: Read and write**. Enter it only in the local HTML page; do not send the token in chat.
-3. Select `DataPC.forge` and/or `DataPC_Lisbon.forge`. The default chunk size is 24 MiB.
-4. Upload to the side branch `forge-ingest`. The uploader writes `manifest.json` plus chunk blobs in one Git commit.
-5. In GitHub Actions, run **Forge intake and scan**, source branch `forge-ingest`. The workflow verifies each chunk SHA-256, reassembles the original file on the runner, validates the Forge v27 index and publishes a metadata-only report artifact.
-6. After an edited Forge has been produced and uploaded with a filename ending in `_edited.forge`, run **Publish edited Forge files as a main release**. It assembles, validates and attaches the edited archive to a release targeted at the current `main` commit.
+- `Escaper/README.md` — Escaper user guide.
+- `Mystery-Gift-Lucky/README.md` — Mystery Gift Lucky user guide.
+- `THIRD_PARTY_NOTICES.md` — third-party component and license references.
+- `SHA256SUMS.txt` — SHA-256 checksums for the supplied APKs.
+- `docs/` — release notes and publication checklist.
 
-The large raw archives are not committed to `main`. GitHub's regular Git file limit still applies; the release workflow uses release assets instead. The intake workflow does not edit game data by itself: it restores, hashes and indexes the uploaded source so that the exact resource entries can be inspected before a separate edit is applied.
+## Source-code availability
 
-## GitHub vs persistent Vault
+This is an **APK distribution and documentation repository**. The supplied package contained the APK binaries and copyright notice, but not the original Gradle source projects. This repository therefore does not claim to provide source code or reproducible build instructions.
 
-This GitHub repository stores source code, tests and documentation on `main`. Large user-supplied archives may temporarily be stored as chunks on the private `forge-ingest` side branch for intake and scanning; edited outputs are distributed as private GitHub Release assets. Do not put complete game archives or extracted assets on `main`.
+## Licensing
 
-The MCP server is a local stdio process. A compatible MCP host must launch it in an environment that can access the Vault. Publishing the repository does not create a persistent server, network endpoint, or automatic ChatGPT account-wide connection. GitHub Actions machines are temporary CI runners, not the live Vault.
+The supplied copyright statement is:
 
-See [docs/quickstart.md](docs/quickstart.md), [docs/architecture.md](docs/architecture.md), [SECURITY.md](SECURITY.md) and [NOTICE.md](NOTICE.md).
+`© Copyright by The Superior Mind-Zone`
+
+No separate open-source license for the complete Escaper or Mystery Gift Lucky applications was supplied. Do not infer an MIT, Apache-2.0, or BSD license for the apps from the licenses of their dependencies. See [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Responsible use
+
+Users are responsible for ensuring they have the rights to archive, create torrents for, share, or download the content they use. BitTorrent is a peer-to-peer protocol; connection information and network addresses may be visible to other participants. These applications do not determine whether a torrent or its contents are lawful, safe, or reliable.
+
+## Bug reports
+
+Open an Issue and include the app name, app version, Android version, device model, and reproducible steps. Do not attach copyrighted video content or private torrent data unless you have permission to share it.
+
+---
+
+**© Copyright by The Superior Mind-Zone**
