@@ -172,8 +172,8 @@ public final class MainActivity extends Activity {
         statusTop.setOrientation(LinearLayout.HORIZONTAL);
         statusTop.setGravity(Gravity.CENTER_VERTICAL);
         statusCard.addView(statusTop);
-        statusText = text("Waiting for a source", 14, Color.WHITE, true);
-        statusTop.addView(statusText, new LinearLayout.LayoutParams(0, -2, 1));
+        stateText = text("Waiting for a source", 14, Color.WHITE, true);
+        statusTop.addView(stateText, new LinearLayout.LayoutParams(0, -2, 1));
         speedText = text("—", 12, 0xFF9C91FF, true);
         statusTop.addView(speedText);
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -308,6 +308,7 @@ public final class MainActivity extends Activity {
         if (requestCode == REQUEST_TORRENT) {
             copyTorrentUri(uri);
         } else if (requestCode == REQUEST_EXPORT) {
+            try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (SecurityException ignored) { }
             sendService(TorrentService.ACTION_EXPORT, TorrentService.EXTRA_TREE_URI, uri.toString());
         }
     }
@@ -353,7 +354,7 @@ public final class MainActivity extends Activity {
 
     private void showStatus(Intent intent) {
         String state = intent.getStringExtra(TorrentService.EXTRA_MESSAGE);
-        if (state != null) statusText.setText(state);
+        if (state != null) stateText.setText(state);
         progressBar.setProgress(intent.getIntExtra(TorrentService.EXTRA_PROGRESS, 0));
         long speed = intent.getLongExtra(TorrentService.EXTRA_SPEED, 0L);
         int peers = intent.getIntExtra(TorrentService.EXTRA_PEERS, 0);
