@@ -1,1 +1,1 @@
-Retry the Android build after replacing the deprecated SDK tools package setup.
+Retry 2: ignore an expected yes-command broken pipe while preserving sdkmanager's exit status.
