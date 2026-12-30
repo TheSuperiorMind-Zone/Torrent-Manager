@@ -16,10 +16,10 @@ export function concatBytes(parts) {
 export function bencode(value) {
   if (typeof value === 'number' || typeof value === 'bigint') {
     if (!Number.isSafeInteger(Number(value))) throw new Error('Bencode integers must be safe integers.');
-    return UTF8.encode(\`i${value}e\`);
+    return UTF8.encode(`i${value}e`);
   }
   if (typeof value === 'string') value = UTF8.encode(value);
-  if (value instanceof Uint8Array) return concatBytes([UTF8.encode(\`${value.length}:\`), value]);
+  if (value instanceof Uint8Array) return concatBytes([UTF8.encode(`${value.length}:`), value]);
   if (Array.isArray(value)) return concatBytes([UTF8.encode('l'), ...value.map(bencode), UTF8.encode('e')]);
   if (value && typeof value === 'object') {
     const keys = Object.keys(value).sort((a, b) => compareBytes(UTF8.encode(a), UTF8.encode(b)));
@@ -83,7 +83,7 @@ export function bytesToHex(bytes) {
 function safeComponent(value) {
   const part = String(value ?? '').normalize('NFC').trim();
   if (!part || part === '.' || part === '..' || /[\\/\u0000-\u001f\u007f]/.test(part)) {
-    throw new Error(\`Invalid file or folder name: ${JSON.stringify(value)}\`);
+    throw new Error(`Invalid file or folder name: ${JSON.stringify(value)}`);
   }
   return part;
 }
@@ -126,7 +126,7 @@ function normalizeInputFiles(inputFiles, requestedRootName) {
   const seen = new Set();
   for (const entry of entries) {
     const key = pathKey(entry.path);
-    if (seen.has(key)) throw new Error(\`Duplicate file path in archive: ${key}\`);
+    if (seen.has(key)) throw new Error(`Duplicate file path in archive: ${key}`);
     seen.add(key);
   }
   return { isMulti: true, name: rootName, totalSize, entries };
@@ -141,7 +141,7 @@ async function calculatePieceHashes(entries, pieceLength, totalSize, onProgress,
       if (isCancelled?.()) throw new Error('CANCELLED');
       const take = Math.min(pieceLength - filled, entry.file.size - offset);
       const chunk = new Uint8Array(await entry.file.slice(offset, offset + take).arrayBuffer());
-      if (chunk.length !== take) throw new Error(\`Could not read all bytes from ${entry.file.name}.\`);
+      if (chunk.length !== take) throw new Error(`Could not read all bytes from ${entry.file.name}.`);
       pieceBuffer.set(chunk, filled);
       filled += chunk.length;
       offset += chunk.length;
@@ -165,9 +165,9 @@ function validateTrackers(trackers) {
   const unique = [...new Set(values)];
   for (const value of unique) {
     let parsed;
-    try { parsed = new URL(value); } catch { throw new Error(\`Invalid tracker URL: ${value}\`); }
+    try { parsed = new URL(value); } catch { throw new Error(`Invalid tracker URL: ${value}`); }
     if (!['http:', 'https:', 'udp:'].includes(parsed.protocol) || !parsed.hostname) {
-      throw new Error(\`Tracker must use HTTP, HTTPS or UDP: ${value}\`);
+      throw new Error(`Tracker must use HTTP, HTTPS or UDP: ${value}`);
     }
   }
   return unique;
@@ -212,8 +212,8 @@ export async function createTorrent(inputFiles, options = {}) {
     root['announce-list'] = [trackers.map(tracker => UTF8.encode(tracker))];
   }
   const torrentBytes = bencode(root);
-  const magnet = \`magnet:?xt=urn:btih:${infoHash}&dn=${encodeURIComponent(archive.name)}&xl=${archive.totalSize}\` +
-    trackers.map(tracker => \`&tr=${encodeURIComponent(tracker)}\`).join('');
+  const magnet = `magnet:?xt=urn:btih:${infoHash}&dn=${encodeURIComponent(archive.name)}&xl=${archive.totalSize}` +
+    trackers.map(tracker => `&tr=${encodeURIComponent(tracker)}`).join('');
   return {
     bytes: torrentBytes,
     blob: new Blob([torrentBytes], { type: 'application/x-bittorrent' }),
@@ -242,7 +242,7 @@ function decodeBencode(bytes) {
       const end = bytes.indexOf(101, offset);
       if (end < 0) throw new Error('Unterminated bencode integer.');
       const raw = decodeString(bytes.subarray(offset, end));
-      if (!/^(0|-[1-9]\\d*|[1-9]\\d*)$/.test(raw)) throw new Error('Non-canonical bencode integer.');
+      if (!/^(0|-[1-9]\d*|[1-9]\d*)$/.test(raw)) throw new Error('Non-canonical bencode integer.');
       const number = Number(raw);
       if (!Number.isSafeInteger(number)) throw new Error('Torrent integer exceeds the safe numeric range.');
       offset = end + 1;
@@ -269,7 +269,7 @@ function decodeBencode(bytes) {
         const valueStart = offset;
         const value = parse(depth + 1);
         if (keyText === 'info') infoRaw = bytes.slice(valueStart, offset);
-        if (Object.hasOwn(dict, keyText)) throw new Error(\`Duplicate torrent dictionary key: ${keyText}\`);
+        if (Object.hasOwn(dict, keyText)) throw new Error(`Duplicate torrent dictionary key: ${keyText}`);
         dict[keyText] = value;
       }
       if (bytes[offset] !== 101) throw new Error('Unterminated bencode dictionary.');
@@ -281,7 +281,7 @@ function decodeBencode(bytes) {
       while (offset < bytes.length && bytes[offset] !== 58) offset++;
       if (offset >= bytes.length) throw new Error('Invalid bencode byte-string length.');
       const rawLength = decodeString(bytes.subarray(colon, offset));
-      if (!/^(0|[1-9]\\d*)$/.test(rawLength)) throw new Error('Non-canonical bencode byte-string length.');
+      if (!/^(0|[1-9]\d*)$/.test(rawLength)) throw new Error('Non-canonical bencode byte-string length.');
       const length = Number(rawLength);
       if (!Number.isSafeInteger(length)) throw new Error('Torrent byte string is too large.');
       offset++;
@@ -290,7 +290,7 @@ function decodeBencode(bytes) {
       offset += length;
       return result;
     }
-    throw new Error(\`Invalid bencode token at byte ${start}.\`);
+    throw new Error(`Invalid bencode token at byte ${start}.`);
   }
   const root = parse();
   if (offset !== bytes.length) throw new Error('Unexpected trailing bytes after torrent metadata.');
@@ -298,7 +298,7 @@ function decodeBencode(bytes) {
 }
 
 function requiredBytes(value, label) {
-  if (!(value instanceof Uint8Array)) throw new Error(\`Torrent ${label} is missing or invalid.\`);
+  if (!(value instanceof Uint8Array)) throw new Error(`Torrent ${label} is missing or invalid.`);
   return value;
 }
 
@@ -320,19 +320,19 @@ export function parseTorrent(bytes) {
     if (!info.files.length) throw new Error('Multi-file torrent has an empty file list.');
     files = info.files.map((entry, index) => {
       if (!entry || !Number.isSafeInteger(entry.length) || entry.length < 0 || !Array.isArray(entry.path) || !entry.path.length) {
-        throw new Error(\`Invalid file entry at index ${index}.\`);
+        throw new Error(`Invalid file entry at index ${index}.`);
       }
       if (entry.attr instanceof Uint8Array && entry.attr.includes(112)) throw new Error('Torrent contains padding files, which this verifier does not support.');
       const path = entry.path.map((part, partIndex) => {
-        const value = new TextDecoder('utf-8', { fatal: true }).decode(requiredBytes(part, \`file path ${index}\`));
-        if (!value || value === '.' || value === '..' || /[\\\\/\\u0000-\\u001f\\u007f]/.test(value)) throw new Error('Torrent contains an unsafe file path.');
+        const value = new TextDecoder('utf-8', { fatal: true }).decode(requiredBytes(part, `file path ${index}`));
+        if (!value || value === '.' || value === '..' || /[\\/\u0000-\u001f\u007f]/.test(value)) throw new Error('Torrent contains an unsafe file path.');
         return value;
       });
       return { length: entry.length, path, key: pathKey(path) };
     });
     const seen = new Set();
     for (const file of files) {
-      if (seen.has(file.key)) throw new Error(\`Torrent contains a duplicate path: ${file.key}\`);
+      if (seen.has(file.key)) throw new Error(`Torrent contains a duplicate path: ${file.key}`);
       seen.add(file.key);
     }
   } else {
@@ -342,7 +342,7 @@ export function parseTorrent(bytes) {
   const totalLength = files.reduce((sum, file) => sum + file.length, 0);
   if (!Number.isSafeInteger(totalLength)) throw new Error('Torrent total length exceeds the safe numeric range.');
   const expectedPieces = Math.ceil(totalLength / pieceLength);
-  if (pieces.length / 20 !== expectedPieces) throw new Error(\`Torrent is incomplete: expected ${expectedPieces} piece hashes but found ${pieces.length / 20}.\`);
+  if (pieces.length / 20 !== expectedPieces) throw new Error(`Torrent is incomplete: expected ${expectedPieces} piece hashes but found ${pieces.length / 20}.`);
   return { root, info, infoRaw, name, isMulti, files, totalLength, pieceLength, pieces, pieceCount: expectedPieces, infoHash: bytesToHex(sha1Sync(infoRaw)) };
 }
 
@@ -372,19 +372,19 @@ export async function verifyTorrentData(meta, selectedFiles, options = {}) {
   if (!meta.isMulti) {
     let candidates = selected;
     if (selected.length > 1) candidates = selected.filter(entry => entry.file.name === meta.name);
-    if (candidates.length !== 1) throw new Error(\`Select exactly the file named ${meta.name}.\`);
-    if (candidates[0].file.size !== meta.totalLength) throw new Error(\`File size mismatch: expected ${meta.totalLength} bytes, found ${candidates[0].file.size}.\`);
+    if (candidates.length !== 1) throw new Error(`Select exactly the file named ${meta.name}.`);
+    if (candidates[0].file.size !== meta.totalLength) throw new Error(`File size mismatch: expected ${meta.totalLength} bytes, found ${candidates[0].file.size}.`);
     ordered = [candidates[0].file];
   } else {
     const byPath = new Map();
     for (const entry of selected) {
-      if (byPath.has(entry.key)) throw new Error(\`Duplicate selected path: ${entry.key}\`);
+      if (byPath.has(entry.key)) throw new Error(`Duplicate selected path: ${entry.key}`);
       byPath.set(entry.key, entry.file);
     }
     ordered = meta.files.map(entry => {
       const file = byPath.get(entry.key);
-      if (!file) throw new Error(\`Missing file in selected folder: ${entry.key}\`);
-      if (file.size !== entry.length) throw new Error(\`File size mismatch for ${entry.key}: expected ${entry.length}, found ${file.size}.\`);
+      if (!file) throw new Error(`Missing file in selected folder: ${entry.key}`);
+      if (file.size !== entry.length) throw new Error(`File size mismatch for ${entry.key}: expected ${entry.length}, found ${file.size}.`);
       return file;
     });
   }
@@ -397,7 +397,7 @@ export async function verifyTorrentData(meta, selectedFiles, options = {}) {
       if (options.isCancelled?.()) throw new Error('CANCELLED');
       const take = Math.min(meta.pieceLength - filled, file.size - offset);
       const chunk = new Uint8Array(await file.slice(offset, offset + take).arrayBuffer());
-      if (chunk.length !== take) throw new Error(\`Could not read all bytes from ${file.name}.\`);
+      if (chunk.length !== take) throw new Error(`Could not read all bytes from ${file.name}.`);
       pieceBuffer.set(chunk, filled);
       filled += chunk.length;
       offset += chunk.length;
