@@ -1,0 +1,51 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.mentor.torrentbox"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.mentor.torrentbox"
+        minSdk 28
+        targetSdk 34
+        versionCode 4
+        versionName "1.3.0"
+
+        ndk {
+            abiFilters "armeabi-v7a", "arm64-v8a"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.core:core:1.15.0"
+    implementation "androidx.documentfile:documentfile:1.0.1"
+
+    implementation "org.libtorrent4j:libtorrent4j:2.1.0-39"
+    implementation "org.libtorrent4j:libtorrent4j-android-arm:2.1.0-39"
+    implementation "org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39"
+}
