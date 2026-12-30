@@ -1,0 +1,1 @@
+Trigger the first verified Android source build for Mystery Gift Lucky. The source archive was reconstructed from the documented feature set because the original Gradle project and signing key were not present in the repository.
