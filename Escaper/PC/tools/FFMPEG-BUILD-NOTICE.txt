@@ -1,0 +1,12 @@
+FFmpeg third-party component notice
+
+The Escaper PC package bundles FFmpeg 9.1 and FFprobe from the GyanD
+Windows x64 essentials build archive. The archive's supplied LICENSE file
+identifies GNU General Public License version 3. The complete license text
+is included as tools/LICENSE.
+
+Original archive SHA-256:
+b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd
+
+The bundled executables are third-party binaries. Escaper source code and
+branding remain separate from the FFmpeg project and its maintainers.
