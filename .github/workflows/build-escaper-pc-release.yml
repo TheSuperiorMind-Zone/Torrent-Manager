@@ -1,0 +1,143 @@
+name: Build Escaper PC release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (for example 1.0.0)
+        required: false
+        default: "1.0.0"
+        type: string
+  push:
+    paths:
+      - "Escaper/PC/source/READY"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download and verify FFmpeg archive
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "ffmpeg-9.1-essentials_build.zip"
+          Invoke-WebRequest -Uri "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip" -OutFile $archive
+          $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+          $expected = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+          if ($actual -ne $expected) { throw "FFmpeg archive SHA-256 mismatch: $actual" }
+          $extract = Join-Path $env:RUNNER_TEMP "ffmpeg-extract"
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+          $ffmpeg = Get-ChildItem -LiteralPath $extract -Filter "ffmpeg.exe" -Recurse | Select-Object -First 1
+          $ffprobe = Get-ChildItem -LiteralPath $extract -Filter "ffprobe.exe" -Recurse | Select-Object -First 1
+          $license = Get-ChildItem -LiteralPath $extract -Filter "LICENSE" -Recurse | Select-Object -First 1
+          if (!$ffmpeg -or !$ffprobe -or !$license) { throw "FFmpeg archive is missing ffmpeg.exe, ffprobe.exe or LICENSE." }
+          New-Item -ItemType Directory -Force -Path "Escaper/PC/tools" | Out-Null
+          Copy-Item $ffmpeg.FullName "Escaper/PC/tools/ffmpeg.exe" -Force
+          Copy-Item $ffprobe.FullName "Escaper/PC/tools/ffprobe.exe" -Force
+          Copy-Item $license.FullName "Escaper/PC/tools/LICENSE" -Force
+          "$((Get-FileHash -Algorithm SHA256 "Escaper/PC/tools/ffmpeg.exe").Hash.ToLowerInvariant())  tools/ffmpeg.exe" | Set-Content "Escaper/PC/tools/SHA256SUMS.txt" -Encoding ascii
+          "$((Get-FileHash -Algorithm SHA256 "Escaper/PC/tools/ffprobe.exe").Hash.ToLowerInvariant())  tools/ffprobe.exe" | Add-Content "Escaper/PC/tools/SHA256SUMS.txt" -Encoding ascii
+          $env:PATH = "$(Resolve-Path "Escaper/PC/tools");$env:PATH"
+          & "Escaper/PC/tools/ffmpeg.exe" -version | Select-Object -First 1
+          & "Escaper/PC/tools/ffprobe.exe" -version | Select-Object -First 1
+
+      - name: Restore PC source from verified transport archive
+        shell: pwsh
+        run: |
+          $sourceDir = "Escaper/PC/source"
+          $parts = Get-ChildItem -LiteralPath $sourceDir -Filter "part*.b64" | Sort-Object Name
+          if ($parts.Count -ne 8) { throw "Expected 8 source parts; found $($parts.Count)." }
+          $encoded = ($parts | ForEach-Object { (Get-Content -LiteralPath $_.FullName -Raw).Trim() }) -join ""
+          $bytes = [Convert]::FromBase64String($encoded)
+          $archive = Join-Path $env:RUNNER_TEMP "escaper-pc-source.tar.xz"
+          [IO.File]::WriteAllBytes($archive, $bytes)
+          $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+          $expected = "577f1aba257cd1904f896a6e2783665adab7b8eda0845c19c12bfcf28fa90e01"
+          if ($actual -ne $expected) { throw "Escaper source archive SHA-256 mismatch: $actual" }
+          $extract = Join-Path $env:RUNNER_TEMP "escaper-source"
+          New-Item -ItemType Directory -Force -Path $extract | Out-Null
+          tar -xJf $archive -C $extract
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract Escaper source archive." }
+          $incoming = Join-Path $extract "Escaper/PC"
+          if (!(Test-Path (Join-Path $incoming "index.html")) -or !(Test-Path (Join-Path $incoming "escaper_server.py"))) { throw "Escaper source archive did not contain the UI and local server." }
+          Copy-Item -Path (Join-Path $incoming "*") -Destination "Escaper/PC" -Recurse -Force
+          Remove-Item -LiteralPath $sourceDir -Recurse -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A Escaper/PC
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Restore complete Escaper PC source"
+            git push
+          }
+
+      - name: Run Python tests
+        shell: pwsh
+        run: |
+          $env:PATH = "$(Resolve-Path "Escaper/PC/tools");$env:PATH"
+          python -m unittest discover -s Escaper/PC/tests -v
+
+      - name: Run BitTorrent tests
+        shell: pwsh
+        run: |
+          node --experimental-default-type=module Escaper/PC/tests/torrent-core.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --experimental-default-type=module Escaper/PC/tests/torrent-worker.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Create self-contained Windows ZIP
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($version)) { $version = "pc-build-$env:GITHUB_RUN_NUMBER" }
+          $version = $version.Trim()
+          if ($version -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$') { throw "Invalid release version: $version" }
+          $stage = Join-Path $env:RUNNER_TEMP "Escaper-PC-with-FFmpeg"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -Path "Escaper/PC/*" -Destination $stage -Recurse -Force
+          $ffmpeg = Join-Path $stage "tools/ffmpeg.exe"
+          $ffprobe = Join-Path $stage "tools/ffprobe.exe"
+          $license = Join-Path $stage "tools/LICENSE"
+          if (!(Test-Path $ffmpeg) -or !(Test-Path $ffprobe) -or !(Test-Path $license)) { throw "Self-contained package is missing FFmpeg files or license." }
+          $zip = Join-Path $env:RUNNER_TEMP "Escaper-PC-with-FFmpeg.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -CompressionLevel Optimal
+          if (!(Test-Path $zip) -or (Get-Item $zip).Length -lt 10000000) { throw "Generated release ZIP is missing or unexpectedly small." }
+          "ESCAPER_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ESCAPER_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-FileHash -Algorithm SHA256 $zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: escaper-pc-v${{ env.ESCAPER_VERSION }}
+          name: Escaper PC ${{ env.ESCAPER_VERSION }}
+          target_commitish: main
+          files: ${{ env.ESCAPER_ZIP }}
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          body: |
+            Escaper PC — Preserve Every Frame
+
+            Self-contained Windows x64 package. Includes Escaper, FFmpeg 9.1, FFprobe and third-party license notices.
+
+            Requirements: Windows 10/11 x64 and Python 3.10 or newer. FFmpeg does not need a separate installation.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
