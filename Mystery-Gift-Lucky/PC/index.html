@@ -299,7 +299,7 @@ async function startSelected() {
     $("resumeButton").disabled = true;
     $("stopButton").disabled = false;
     $("startButton").disabled = true;
-    setMessage("Download started. Only selected files have download priority.", "success");
+    setMessage("Download started. Only selected files have download priority; seeding will stop after completion.", "success");
     pollTransfer();
   } catch (error) {
     setMessage(error.message || String(error), "error");
@@ -331,7 +331,7 @@ async function pollTransfer() {
       state.gid = "";
       if (state.statusTimer) clearTimeout(state.statusTimer);
       $("startButton").disabled = !state.sessionId || selectedFiles().length === 0;
-      setMessage("Selected files completed. Your downloaded files are in the chosen folder.", "success");
+      setMessage("Selected files completed. Seeding is disabled; check the chosen download folder.", "success");
     } else if (status.status === "error") {
       $("transferState").textContent = "Transfer error";
       $("statusValue").textContent = status.errorMessage || "Engine error";
@@ -363,7 +363,7 @@ async function transferAction(action) {
       $("startButton").disabled = !state.sessionId || selectedFiles().length === 0;
       $("transferState").textContent = "Transfer stopped";
       $("statusValue").textContent = "Stopped";
-      setMessage("Transfer stopped. Partial files were kept for a possible resume.", "success");
+      setMessage("Transfer removed from the engine queue.", "success");
     } else {
       await pollTransfer();
     }
