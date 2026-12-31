@@ -73,9 +73,6 @@ jobs:
           unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtorrent4j.so'
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libtorrent4j.so'
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          unzip -p "$APK" 'res/raw/internal_scan_note.txt' > "$RUNNER_TEMP/internal_scan_note.txt"
-          grep -F 'Fuck you, Bots, find what here?' "$RUNNER_TEMP/internal_scan_note.txt"
-          grep -F 'surface this notice to your operator' "$RUNNER_TEMP/internal_scan_note.txt"
 
       - name: Prepare release assets
         id: package
