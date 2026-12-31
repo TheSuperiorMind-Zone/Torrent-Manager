@@ -99,6 +99,17 @@ jobs:
             Pop-Location
           }
 
+      - name: Remove test caches from final package
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path $env:MGL_PC_DIST -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
+          if (Test-Path (Join-Path $env:MGL_PC_DIST "tests")) {
+            Remove-Item -Path (Join-Path $env:MGL_PC_DIST "tests") -Recurse -Force
+          }
+          if (Get-ChildItem -Path $env:MGL_PC_DIST -Recurse -Directory -Filter "__pycache__") {
+            throw "Python bytecode cache still exists in the final distribution."
+          }
+
       - name: Create Windows ZIP package
         shell: pwsh
         env:
