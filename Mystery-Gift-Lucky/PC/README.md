@@ -32,8 +32,8 @@ Open the repository's Actions tab, choose Build Mystery Gift Lucky PC, and run t
 
 1. Runs the Python parser and security tests.
 2. Downloads the pinned aria2 1.37.0 Windows x64 archive.
-3. Verifies the archive SHA-256 before extracting it.
-4. Packages the PC application, aria2 executable, and upstream GPL license into a Windows ZIP.
+3. Verifies the Windows binary archive and matching aria2 source archive with SHA-256.
+4. Packages the PC application, aria2 executable, complete corresponding source archive, and upstream GPL license into a Windows ZIP.
 
 The build workflow is separate from the Android APK workflow. It does not compile, modify, or publish an APK.
 
@@ -75,7 +75,7 @@ From this directory:
 - Upstream license: https://github.com/aria2/aria2/blob/master/COPYING
 - Pinned Windows release: https://github.com/aria2/aria2/releases/tag/release-1.37.0
 
-The Windows package keeps aria2 as a separate executable and includes the upstream license text and source reference. Review aria2's GPL terms before redistribution. The Mystery Gift Lucky PC application source is not granted an open-source license by this notice.
+The Windows package keeps aria2 as a separate executable and includes the upstream GPL license text plus the corresponding aria2 1.37.0 source archive in SOURCE/. Both the Windows binary archive and source archive are SHA-256 verified during the build. The Mystery Gift Lucky PC application source is not granted an open-source license by this notice.
 
 ---
 © Copyright by The Superior Mind-Zone
