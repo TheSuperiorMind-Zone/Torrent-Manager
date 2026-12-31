@@ -86,7 +86,7 @@ jobs:
       - name: Create Windows ZIP package
         shell: pwsh
         env:
-          VERSION: \${{ inputs.version }}
+          VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
           $version = if ($env:VERSION) { $env:VERSION } else { "1.0.0" }
@@ -104,7 +104,7 @@ jobs:
         with:
           name: Mystery-Gift-Lucky-PC
           path: |
-            \${{ env.MGL_PC_ZIP }}
-            \${{ env.MGL_PC_HASH_FILE }}
+            ${{ env.MGL_PC_ZIP }}
+            ${{ env.MGL_PC_HASH_FILE }}
           if-no-files-found: error
           retention-days: 30
