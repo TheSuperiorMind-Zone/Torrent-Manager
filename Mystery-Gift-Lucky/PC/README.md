@@ -12,7 +12,7 @@
 - Selective file download by the original BitTorrent file indexes.
 - Video filtering for MKV, MP4, MOV, AVI, WebM, M4V, TS, MPEG, MPG, 3GP, WMV, FLV, M2TS and MTS.
 - Transfer progress, download/upload speed, connected peers and seeders.
-- Pause, resume and stop controls.
+- Pause, resume and stop controls. Seeding is disabled after selected-file downloads complete.
 - aria2 runs as a separate local process; its JSON-RPC endpoint binds only to 127.0.0.1 and uses a per-launch secret token.
 - No torrent source, video, or download is uploaded to a TSMZ server.
 
