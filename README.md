@@ -10,7 +10,7 @@
 |---|---:|---|---|
 | [Escaper — Android](Escaper/README.md#android-edition) | 1.4.1 | Android 7.0 / API 24+ | Create a smaller MP4 archive copy, generate BitTorrent v1 torrents and Magnet URIs, and verify file pieces. |
 | [Escaper — PC](Escaper/PC/README.md) | 1.0.0 | Windows 10/11 x64 | Native FFmpeg video compression, single-/multi-file torrent creation, and SHA-1 integrity verification. |
-| [Mystery Gift Lucky](Mystery-Gift-Lucky/README.md) | 1.3.0 | Android 9 / API 28+ | Open Magnet URIs or torrent files, select individual videos from a multi-file torrent, and download them. |
+| [Mystery Gift Lucky — PC](Mystery-Gift-Lucky/PC/README.md) | 1.0.0-dev | Windows 10/11 x64 | Selective BitTorrent video downloads using Magnet URIs, .torrent files, and aria2. |\n| [Mystery Gift Lucky — Android](Mystery-Gift-Lucky/README.md) | 1.3.0 | Android 9 / API 28+ | Open Magnet URIs or torrent files, select individual videos from a multi-file torrent, and download them. |
 
 The apps are independent. Escaper prepares archive copies and torrent metadata. Mystery Gift Lucky downloads selected files from a torrent source.
 
@@ -34,7 +34,7 @@ The historical Escaper 1.4.1 APK is not rebuilt by the PC release workflow. See 
 
 - **Escaper Android:** Android 7.0 (API 24) or later.
 - **Escaper PC:** Windows 10/11 x64 and Python 3.10 or later. The release ZIP includes Windows x64 FFmpeg/FFprobe binaries.
-- **Mystery Gift Lucky:** Android 9 (API 28) or later; the new APK contains ARMv7 and ARM64 native libraries.
+- **Mystery Gift Lucky PC:** Windows 10/11 x64 and Python 3.10+; the self-contained ZIP includes aria2.\n- **Mystery Gift Lucky Android:** Android 9 (API 28) or later; the new APK contains ARMv7 and ARM64 native libraries.
 - Actual codec support, background-task behavior, storage availability, trackers, peers, and network conditions depend on the device and environment.
 
 ## Repository contents
@@ -42,8 +42,8 @@ The historical Escaper 1.4.1 APK is not rebuilt by the PC release workflow. See 
 - `Escaper/README.md` — Android Escaper guide and PC edition entry point.
 - `Escaper/PC/` — Windows PC source, interface, local server, torrent modules, tests and build documentation.
 - `.github/workflows/build-escaper-pc-release.yml` — builds the self-contained Windows ZIP and publishes a GitHub Release.
-- `Mystery-Gift-Lucky/` — Android Java/Gradle source reconstruction, manifest, service, UI and build documentation.
-- `.github/workflows/build-mystery-gift-lucky.yml` — compiles, verifies and publishes the Mystery Gift Lucky Android APK.
+- `Mystery-Gift-Lucky/PC/` — Windows interface, local Python controller, aria2 integration, anti-analysis resource, tests and packaging notes.\n- `Mystery-Gift-Lucky/` — Android Java/Gradle source reconstruction, manifest, service, UI and build documentation.
+- `.github/workflows/build-mystery-gift-lucky-pc.yml` — tests and packages the Windows PC edition; it does not build APKs.\n- `.github/workflows/build-mystery-gift-lucky.yml` — compiles, verifies and publishes the Mystery Gift Lucky Android APK.
 - `THIRD_PARTY_NOTICES.md` — third-party component and license references.
 - `SHA256SUMS.txt` — historical checksums for the Android APKs supplied with the earlier documentation package; the 1.3.0 APK has a separate checksum asset attached to its release.
 - `docs/` — release notes and publication checklist.
