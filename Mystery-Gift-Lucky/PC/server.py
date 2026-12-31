@@ -48,7 +48,7 @@ def default_download_dir() -> Path:
     return Path.home() / "Downloads" / "Mystery Gift Lucky"
 
 
-def bdecode(data: bytes) -> tuple[Any, int]:
+def bdecode(data: bytes, *, require_eof: bool = True) -> tuple[Any, int]:
     """Decode a bounded bencode object and return (value, next_offset)."""
     if not isinstance(data, (bytes, bytearray, memoryview)):
         raise ValueError("Torrent metadata must be binary data.")
@@ -120,13 +120,13 @@ def bdecode(data: bytes) -> tuple[Any, int]:
         raise ValueError("Unknown bencode token.")
 
     value, end = parse(0)
-    if end != len(raw):
+    if require_eof and end != len(raw):
         raise ValueError("Unexpected data after torrent metadata.")
     return value, end
 
 
 def _bdecode_value_at(data: bytes, offset: int) -> tuple[Any, int]:
-    value, end = bdecode(data[offset:])
+    value, end = bdecode(data[offset:], require_eof=False)
     return value, offset + end
 
 
