@@ -270,6 +270,7 @@ async function loadSource() {
   } finally {
     state.loading = false;
     $("loadSource").disabled = false;
+    updateSelectionStats();
   }
 }
 async function startSelected() {
