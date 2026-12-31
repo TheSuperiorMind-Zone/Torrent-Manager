@@ -122,7 +122,8 @@ const state = {
   statusTimer: null,
   metadataTimer: null,
   loading: false,
-  allFiles: []
+  allFiles: [],
+  selected: new Set()
 };
 
 function escapeHTML(value) {
@@ -170,9 +171,7 @@ function visibleFiles() {
   });
 }
 function selectedFiles() {
-  return Array.from(document.querySelectorAll(".file-check:checked")).map(function(box) {
-    return Number(box.dataset.index);
-  });
+  return Array.from(state.selected).sort((a, b) => a - b);
 }
 function updateSelectionStats() {
   const selected = selectedFiles();
@@ -191,12 +190,19 @@ function renderFiles() {
   } else {
     $("fileList").innerHTML = files.map(function(file) {
       const type = file.is_video ? '<span class="file-type">VIDEO</span>' : "";
-      return '<label class="file-row"><input class="file-check" type="checkbox" checked data-index="' + Number(file.index) + '">' +
+      const index = Number(file.index);
+      const checked = state.selected.has(index) ? " checked" : "";
+      return '<label class="file-row"><input class="file-check" type="checkbox"' + checked + ' data-index="' + index + '">' +
         '<span><span class="file-name">' + escapeHTML(file.name) + type + '</span>' +
         '<span class="file-path">' + escapeHTML(file.path) + '</span></span>' +
         '<span class="file-size">' + fmtBytes(file.size) + '</span></label>';
     }).join("");
-    document.querySelectorAll(".file-check").forEach(box => box.addEventListener("change", updateSelectionStats));
+    document.querySelectorAll(".file-check").forEach(box => box.addEventListener("change", function() {
+      const index = Number(box.dataset.index);
+      if (box.checked) state.selected.add(index);
+      else state.selected.delete(index);
+      updateSelectionStats();
+    }));
   }
   $("totalSize").textContent = state.metadata ? fmtBytes(state.metadata.total_size) : "—";
   $("videoCount").textContent = state.metadata ? String(state.metadata.video_count) : "—";
@@ -206,6 +212,7 @@ function showMetadata(result) {
   state.sessionId = result.session_id;
   state.metadata = result.metadata;
   state.allFiles = result.metadata.files || [];
+  state.selected = new Set(state.allFiles.filter(file => file.is_video).map(file => Number(file.index)));
   state.metadataGid = "";
   $("hashLabel").textContent = "INFO HASH  " + result.metadata.info_hash;
   $("transferState").textContent = "Torrent ready · " + result.metadata.name;
@@ -243,6 +250,7 @@ async function loadSource() {
     state.sessionId = "";
     state.metadata = null;
     state.allFiles = [];
+    state.selected.clear();
     state.metadataGid = "";
     $("hashLabel").textContent = "";
     renderFiles();
@@ -394,7 +402,13 @@ $("browseFolder").addEventListener("click", chooseFolder);
 $("filterInput").addEventListener("input", renderFiles);
 $("showAll").addEventListener("change", renderFiles);
 $("selectVisible").addEventListener("change", function() {
-  document.querySelectorAll(".file-check").forEach(box => { box.checked = $("selectVisible").checked; });
+  const checked = $("selectVisible").checked;
+  document.querySelectorAll(".file-check").forEach(box => {
+    box.checked = checked;
+    const index = Number(box.dataset.index);
+    if (checked) state.selected.add(index);
+    else state.selected.delete(index);
+  });
   updateSelectionStats();
 });
 $("startButton").addEventListener("click", startSelected);
