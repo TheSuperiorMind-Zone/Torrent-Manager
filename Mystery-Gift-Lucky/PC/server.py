@@ -355,6 +355,7 @@ class Aria2Engine:
             "check-integrity": "true",
             "bt-save-metadata": "true",
             "bt-enable-lpd": "true",
+            "seed-time": "0",
             "max-connection-per-server": "8",
             "split": "8",
         }
