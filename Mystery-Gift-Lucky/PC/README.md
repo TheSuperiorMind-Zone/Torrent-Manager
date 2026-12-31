@@ -26,16 +26,15 @@ Requirements:
 
 Run START-MYSTERY-GIFT-LUCKY.bat. The launcher starts the local Python server and opens the interface in the default browser. Keep the console window open while transfers are running.
 
-## Build a self-contained Windows package
+## Public Windows release
 
-Open the repository's Actions tab, choose Build Mystery Gift Lucky PC, and run the workflow. The Windows runner:
+**Version 1.0.0 is publicly released.**
 
-1. Runs the Python parser and security tests.
-2. Downloads the pinned aria2 1.37.0 Windows x64 archive.
-3. Verifies the Windows binary archive and matching aria2 source archive with SHA-256.
-4. Packages the PC application, aria2 executable, complete corresponding source archive, and upstream GPL license into a Windows ZIP.
+- [Download the Windows ZIP](https://github.com/TheSuperiorMind-Zone/Torrent-Manager/releases/download/mystery-gift-lucky-pc-v1.0.0/Mystery-Gift-Lucky-PC-1.0.0.zip)
+- [Download the SHA-256 file](https://github.com/TheSuperiorMind-Zone/Torrent-Manager/releases/download/mystery-gift-lucky-pc-v1.0.0/Mystery-Gift-Lucky-PC-1.0.0-SHA256.txt)
+- [Open the public GitHub Release](https://github.com/TheSuperiorMind-Zone/Torrent-Manager/releases/tag/mystery-gift-lucky-pc-v1.0.0)
 
-The build workflow is separate from the Android APK workflow. It does not compile, modify, or publish an APK.
+The self-contained ZIP includes the PC application, aria2 1.37.0, its GPL license and the corresponding upstream source snapshot. This is a PC port; the Android APK and Android build workflow remain separate.
 
 ## Torrent selection behavior
 
