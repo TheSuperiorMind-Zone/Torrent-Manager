@@ -319,7 +319,9 @@ async function pollTransfer() {
       $("pauseButton").disabled = true;
       $("resumeButton").disabled = true;
       $("stopButton").disabled = true;
-      $("startButton").disabled = true;
+      state.gid = "";
+      if (state.statusTimer) clearTimeout(state.statusTimer);
+      $("startButton").disabled = !state.sessionId || selectedFiles().length === 0;
       setMessage("Selected files completed. Your downloaded files are in the chosen folder.", "success");
     } else if (status.status === "error") {
       $("transferState").textContent = "Transfer error";
@@ -327,6 +329,9 @@ async function pollTransfer() {
       $("pauseButton").disabled = true;
       $("resumeButton").disabled = true;
       $("stopButton").disabled = true;
+      state.gid = "";
+      if (state.statusTimer) clearTimeout(state.statusTimer);
+      $("startButton").disabled = !state.sessionId || selectedFiles().length === 0;
       setMessage(status.errorMessage || "The torrent engine reported an error.", "error");
     } else {
       $("transferState").textContent = status.status === "waiting" ? "Queued" : (pct >= 100 ? "Seeding / complete" : "Downloading selected files");
