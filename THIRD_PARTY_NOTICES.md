@@ -13,6 +13,11 @@ This file records third-party components identified in the Android packages and 
 - **FFmpeg / FFprobe 9.1 Essentials Windows x64 build** — GNU General Public License version 3 as supplied with the selected GyanD build. The self-contained Windows release ZIP includes the upstream LICENSE file and build notice. The binaries are downloaded and SHA-256 verified during the GitHub Actions release build.
 - FFmpeg is third-party software and is not proprietary TSMZ code.
 
+## Mystery Gift Lucky PC edition
+
+- **aria2 1.37.0** — separate BitTorrent engine process, licensed under GNU GPL version 2 or (at your option) any later version. The Windows distribution includes the unmodified executable, upstream COPYING text, and the corresponding source snapshot in `Mystery-Gift-Lucky/PC/SOURCE/aria2-1.37.0-source.tar.gz`.
+- The source snapshot is pinned to upstream release commit `02f2d0d8472b3c38c29b4dba8c75ebd5fdd2899a`. The build checks the source archive structure and confirms that the upstream `COPYING` file is present. The archive's SHA-256 is recorded in the package's `THIRD-PARTY-NOTICES.txt`.
+
 ## Mystery Gift Lucky Android edition 1.3.0
 
 The reconstructed Gradle project declares:
