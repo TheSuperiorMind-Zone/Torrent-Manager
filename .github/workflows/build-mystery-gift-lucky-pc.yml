@@ -56,6 +56,16 @@ jobs:
           $dist = Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC"
           New-Item -ItemType Directory -Force -Path (Join-Path $dist "engine") | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $dist "LICENSES") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $dist "SOURCE") | Out-Null
+          $sourceUrl = "https://downloads.sourceforge.net/project/aria2.mirror/release-1.37.0/aria2-1.37.0.tar.gz"
+          $sourceArchive = Join-Path $env:RUNNER_TEMP "aria2-1.37.0-source.tar.gz"
+          Invoke-WebRequest -Uri $sourceUrl -OutFile $sourceArchive
+          $sourceExpected = "8e7021c6d5e8f8240c9cc19482e0c8589540836747744724d86bf8af5a21f0e8"
+          $sourceActual = (Get-FileHash -Algorithm SHA256 $sourceArchive).Hash.ToLowerInvariant()
+          if ($sourceActual -ne $sourceExpected) {
+            throw "aria2 source SHA-256 mismatch. Expected $sourceExpected, got $sourceActual"
+          }
+          Copy-Item -Path $sourceArchive -Destination (Join-Path $dist "SOURCE/aria2-1.37.0-source.tar.gz") -Force
           Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE "Mystery-Gift-Lucky/PC/*") -Destination $dist -Recurse -Force
           Get-ChildItem -Path $dist -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
           if (Test-Path (Join-Path $dist "tests")) { Remove-Item -Path (Join-Path $dist "tests") -Recurse -Force }
@@ -79,8 +89,9 @@ jobs:
           The complete upstream license is in LICENSES/aria2-COPYING.txt.
           Upstream source at the corresponding release tag:
           https://github.com/aria2/aria2/tree/release-1.37.0
-          Source archive:
-          https://github.com/aria2/aria2/archive/refs/tags/release-1.37.0.tar.gz
+          The complete corresponding source archive is in SOURCE/aria2-1.37.0-source.tar.gz.
+          Source archive SHA-256:
+          $sourceExpected
           Official Windows archive SHA-256:
           $expected
           "@
