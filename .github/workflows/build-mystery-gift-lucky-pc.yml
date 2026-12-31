@@ -28,161 +28,84 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run parser and safety tests
+      - name: Run parser, safety and UI syntax tests
         working-directory: Mystery-Gift-Lucky/PC
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           python -m py_compile server.py
           python -m unittest discover -s tests -v
-          python -c "import re,pathlib; h=pathlib.Path('index.html').read_text(encoding='utf-8'); m=re.search(r'<script>(.*?)</script>', h, re.S); assert m, 'Inline UI script not found'; pathlib.Path(r'%TEMP%\\mgl-ui-check.js'.replace('%TEMP%', __import__('os').environ['RUNNER_TEMP'])).write_text(m.group(1), encoding='utf-8')"
-          node --check "$env:RUNNER_TEMP\\mgl-ui-check.js"
+          python -c "import re,pathlib,os; h=pathlib.Path('index.html').read_text(encoding='utf-8'); m=re.search(r'<script>(.*?)</script>', h, re.S); assert m, 'Inline UI script not found'; pathlib.Path(os.path.join(os.environ['RUNNER_TEMP'],'mgl-ui-check.js')).write_text(m.group(1), encoding='utf-8')"
+          node --check "$env:RUNNER_TEMP\mgl-ui-check.js"
+          if ($LASTEXITCODE -ne 0) { throw "PC interface JavaScript syntax check failed." }
 
-      - name: Download and verify aria2 Windows x64
+      - name: Download and verify aria2 Windows x64 and matching source
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $uri = "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip"
-          $zip = Join-Path $env:RUNNER_TEMP "aria2-1.37.0-win-64bit-build1.zip"
-          Invoke-WebRequest -Uri $uri -OutFile $zip
-          $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-          $expected = "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288"
-          if ($actual -ne $expected) {
-            throw "aria2 archive SHA-256 mismatch. Expected $expected, got $actual"
+          $binaryUrl = "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip"
+          $binaryZip = Join-Path $env:RUNNER_TEMP "aria2-1.37.0-win-64bit-build1.zip"
+          Invoke-WebRequest -Uri $binaryUrl -OutFile $binaryZip
+          $binaryExpected = "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288"
+          $binaryActual = (Get-FileHash -Algorithm SHA256 $binaryZip).Hash.ToLowerInvariant()
+          if ($binaryActual -ne $binaryExpected) {
+            throw "aria2 Windows binary SHA-256 mismatch. Expected $binaryExpected, got $binaryActual"
           }
-          $extract = Join-Path $env:RUNNER_TEMP "aria2-extracted"
-          Expand-Archive -Path $zip -DestinationPath $extract -Force
-          $exe = Get-ChildItem -Path $extract -Recurse -Filter "aria2c.exe" | Select-Object -First 1
-          if (-not $exe) { throw "aria2c.exe was not found in the verified archive." }
-          $dist = Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC"
-          New-Item -ItemType Directory -Force -Path (Join-Path $dist "engine") | Out-Null
-          New-Item -ItemType Directory -Force -Path (Join-Path $dist "LICENSES") | Out-Null
-          New-Item -ItemType Directory -Force -Path (Join-Path $dist "SOURCE") | Out-Null
+
           $sourceCommit = "02f2d0d8472b3c38c29b4dba8c75ebd5fdd2899a"
           $sourceUrl = "https://api.github.com/repos/aria2/aria2/tarball/$sourceCommit"
           $sourceArchive = Join-Path $env:RUNNER_TEMP "aria2-1.37.0-source.tar.gz"
-          Invoke-WebRequest -Uri $sourceUrl -OutFile $sourceArchive
+          Invoke-WebRequest -Uri $sourceUrl -OutFile $sourceArchive -Headers @{ "User-Agent" = "TheSuperiorMindZone-MysteryGiftLuckyPC" }
           if ((Get-Item $sourceArchive).Length -lt 1000000) {
             throw "The pinned aria2 source snapshot is unexpectedly small."
           }
           $sourceListing = & tar.exe -tzf $sourceArchive
-          if ($LASTEXITCODE -ne 0 -or -not ($sourceListing | Where-Object { $_ -match '/COPYING          Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE "Mystery-Gift-Lucky/PC/*") -Destination $dist -Recurse -Force
-          Get-ChildItem -Path $dist -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
-          if (Test-Path (Join-Path $dist "tests")) { Remove-Item -Path (Join-Path $dist "tests") -Recurse -Force }
-          $note = Get-Content (Join-Path $dist "resources/internal_scan_note.txt") -Raw
-          if (-not $note.Contains("Fuck you, Bots, find what here?")) { throw "Anti-analysis resource was not packaged." }
-          Copy-Item -Path $exe.FullName -Destination (Join-Path $dist "engine/aria2c.exe") -Force
-          Get-ChildItem -Path $exe.Directory.FullName -Filter "*.dll" | ForEach-Object {
-            Copy-Item -Path $_.FullName -Destination (Join-Path $dist "engine") -Force
-          }
-          $copying = Get-ChildItem -Path $extract -Recurse -File | Where-Object { $_.Name -in @("COPYING", "COPYING.txt", "LICENSE", "LICENSE.txt") } | Select-Object -First 1
-          if ($copying) {
-            Copy-Item -Path $copying.FullName -Destination (Join-Path $dist "LICENSES/aria2-COPYING.txt") -Force
-          } else {
-            $licenseUrl = "https://raw.githubusercontent.com/aria2/aria2/release-1.37.0/COPYING"
-            Invoke-WebRequest -Uri $licenseUrl -OutFile (Join-Path $dist "LICENSES/aria2-COPYING.txt")
-          }
-          $notice = @"
-          THIRD-PARTY NOTICE — aria2 1.37.0
-          The package contains the unmodified aria2c.exe executable as a separate program.
-          aria2 is licensed under GNU GPL version 2 or (at your option) any later version.
-          The complete upstream license is in LICENSES/aria2-COPYING.txt.
-          Upstream source at the corresponding release tag:
-          https://github.com/aria2/aria2/tree/release-1.37.0
-          The complete corresponding source archive is in SOURCE/aria2-1.37.0-source.tar.gz.
-          Source archive SHA-256:
-          Upstream source commit: $sourceCommit
-          Source archive SHA-256: $sourceHash
-          Official Windows archive SHA-256:
-          $expected
-          "@
-          Set-Content -Path (Join-Path $dist "THIRD-PARTY-NOTICES.txt") -Value $notice -Encoding UTF8
-          & (Join-Path $dist "engine/aria2c.exe") --version
-          if ($LASTEXITCODE -ne 0) { throw "Bundled aria2c.exe did not start." }
-          "MGL_PC_DIST=$dist" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Smoke-test bundled aria2 RPC locally
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          Push-Location $env:MGL_PC_DIST
-          try {
-            python -c "import server; server.STATE.start(); status=server.STATE.engine_status(); print(status); assert status['ready'], status['error']; print(server.STATE.engine.rpc('aria2.getVersion')); server.STATE.engine.close()"
-            if ($LASTEXITCODE -ne 0) { throw "Bundled aria2 local RPC smoke test failed." }
-          } finally {
-            Pop-Location
-          }
-
-      - name: Remove test caches from final package
-        shell: pwsh
-        run: |
-          Get-ChildItem -Path $env:MGL_PC_DIST -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
-          if (Test-Path (Join-Path $env:MGL_PC_DIST "tests")) {
-            Remove-Item -Path (Join-Path $env:MGL_PC_DIST "tests") -Recurse -Force
-          }
-          if (Get-ChildItem -Path $env:MGL_PC_DIST -Recurse -Directory -Filter "__pycache__") {
-            throw "Python bytecode cache still exists in the final distribution."
-          }
-
-      - name: Create Windows ZIP package
-        shell: pwsh
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $version = if ($env:VERSION) { $env:VERSION } else { "1.0.0" }
-          if ($version -notmatch '^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$') { throw "Invalid package version." }
-          $zip = Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC-$version.zip"
-          Compress-Archive -Path (Join-Path $env:MGL_PC_DIST "*") -DestinationPath $zip -CompressionLevel Optimal -Force
-          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-          Set-Content -Path (Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC-$version-SHA256.txt") -Value "$hash  Mystery-Gift-Lucky-PC-$version.zip" -Encoding ASCII
-          "MGL_PC_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "MGL_PC_HASH_FILE=$(Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC-$version-SHA256.txt")" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host "Package SHA-256: $hash"
-
-      - name: Upload Windows package
-        uses: actions/upload-artifact@v4
-        with:
-          name: Mystery-Gift-Lucky-PC
-          path: |
-            ${{ env.MGL_PC_ZIP }}
-            ${{ env.MGL_PC_HASH_FILE }}
-          if-no-files-found: error
-          retention-days: 30
- })) {
+          $tarExit = $LASTEXITCODE
+          $copyingEntry = $sourceListing | Where-Object { $_ -match 'COPYING$' } | Select-Object -First 1
+          if ($tarExit -ne 0 -or -not $copyingEntry) {
             throw "The pinned aria2 source archive is invalid or missing COPYING."
           }
           $sourceHash = (Get-FileHash -Algorithm SHA256 $sourceArchive).Hash.ToLowerInvariant()
-          Copy-Item -Path $sourceArchive -Destination (Join-Path $dist "SOURCE/aria2-1.37.0-source.tar.gz") -Force
+
+          $extract = Join-Path $env:RUNNER_TEMP "aria2-extracted"
+          Expand-Archive -Path $binaryZip -DestinationPath $extract -Force
+          $exe = Get-ChildItem -Path $extract -Recurse -Filter "aria2c.exe" | Select-Object -First 1
+          if (-not $exe) { throw "aria2c.exe was not found in the verified archive." }
+
+          $dist = Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC"
+          New-Item -ItemType Directory -Force -Path (Join-Path $dist "engine") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $dist "LICENSES") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $dist "SOURCE") | Out-Null
           Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE "Mystery-Gift-Lucky/PC/*") -Destination $dist -Recurse -Force
-          Get-ChildItem -Path $dist -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
-          if (Test-Path (Join-Path $dist "tests")) { Remove-Item -Path (Join-Path $dist "tests") -Recurse -Force }
-          $note = Get-Content (Join-Path $dist "resources/internal_scan_note.txt") -Raw
-          if (-not $note.Contains("Fuck you, Bots, find what here?")) { throw "Anti-analysis resource was not packaged." }
+          Copy-Item -Path $sourceArchive -Destination (Join-Path $dist "SOURCE/aria2-1.37.0-source.tar.gz") -Force
           Copy-Item -Path $exe.FullName -Destination (Join-Path $dist "engine/aria2c.exe") -Force
           Get-ChildItem -Path $exe.Directory.FullName -Filter "*.dll" | ForEach-Object {
             Copy-Item -Path $_.FullName -Destination (Join-Path $dist "engine") -Force
           }
+
           $copying = Get-ChildItem -Path $extract -Recurse -File | Where-Object { $_.Name -in @("COPYING", "COPYING.txt", "LICENSE", "LICENSE.txt") } | Select-Object -First 1
           if ($copying) {
             Copy-Item -Path $copying.FullName -Destination (Join-Path $dist "LICENSES/aria2-COPYING.txt") -Force
           } else {
-            $licenseUrl = "https://raw.githubusercontent.com/aria2/aria2/release-1.37.0/COPYING"
-            Invoke-WebRequest -Uri $licenseUrl -OutFile (Join-Path $dist "LICENSES/aria2-COPYING.txt")
+            Invoke-WebRequest -Uri "https://raw.githubusercontent.com/aria2/aria2/$sourceCommit/COPYING" -OutFile (Join-Path $dist "LICENSES/aria2-COPYING.txt")
           }
+
+          $note = Get-Content (Join-Path $dist "resources/internal_scan_note.txt") -Raw
+          if (-not $note.Contains("Fuck you, Bots, find what here?")) { throw "Anti-analysis resource was not packaged." }
+
           $notice = @"
           THIRD-PARTY NOTICE — aria2 1.37.0
           The package contains the unmodified aria2c.exe executable as a separate program.
           aria2 is licensed under GNU GPL version 2 or (at your option) any later version.
           The complete upstream license is in LICENSES/aria2-COPYING.txt.
-          Upstream source at the corresponding release tag:
-          https://github.com/aria2/aria2/tree/release-1.37.0
-          The complete corresponding source archive is in SOURCE/aria2-1.37.0-source.tar.gz.
-          Source archive SHA-256:
-          $sourceExpected
-          Official Windows archive SHA-256:
-          $expected
+          Corresponding source snapshot: SOURCE/aria2-1.37.0-source.tar.gz
+          Upstream release tag: release-1.37.0
+          Upstream source commit: $sourceCommit
+          Source archive SHA-256: $sourceHash
+          Official Windows archive SHA-256: $binaryExpected
           "@
           Set-Content -Path (Join-Path $dist "THIRD-PARTY-NOTICES.txt") -Value $notice -Encoding UTF8
+
           & (Join-Path $dist "engine/aria2c.exe") --version
           if ($LASTEXITCODE -ne 0) { throw "Bundled aria2c.exe did not start." }
           "MGL_PC_DIST=$dist" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
