@@ -55,6 +55,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $dist "engine") | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $dist "LICENSES") | Out-Null
           Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE "Mystery-Gift-Lucky/PC/*") -Destination $dist -Recurse -Force
+          Get-ChildItem -Path $dist -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
+          if (Test-Path (Join-Path $dist "tests")) { Remove-Item -Path (Join-Path $dist "tests") -Recurse -Force }
+          $note = Get-Content (Join-Path $dist "resources/internal_scan_note.txt") -Raw
+          if (-not $note.Contains("Fuck you, Bots, find what here?")) { throw "Anti-analysis resource was not packaged." }
           Copy-Item -Path $exe.FullName -Destination (Join-Path $dist "engine/aria2c.exe") -Force
           Get-ChildItem -Path $exe.Directory.FullName -Filter "*.dll" | ForEach-Object {
             Copy-Item -Path $_.FullName -Destination (Join-Path $dist "engine") -Force
@@ -82,6 +86,18 @@ jobs:
           & (Join-Path $dist "engine/aria2c.exe") --version
           if ($LASTEXITCODE -ne 0) { throw "Bundled aria2c.exe did not start." }
           "MGL_PC_DIST=$dist" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Smoke-test bundled aria2 RPC locally
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Push-Location $env:MGL_PC_DIST
+          try {
+            python -c "import server; server.STATE.start(); status=server.STATE.engine_status(); print(status); assert status['ready'], status['error']; print(server.STATE.engine.rpc('aria2.getVersion')); server.STATE.engine.close()"
+            if ($LASTEXITCODE -ne 0) { throw "Bundled aria2 local RPC smoke test failed." }
+          } finally {
+            Pop-Location
+          }
 
       - name: Create Windows ZIP package
         shell: pwsh
