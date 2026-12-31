@@ -1,0 +1,130 @@
+name: Publish Mystery Gift Lucky PC
+
+on:
+  push:
+    paths:
+      - ".github/workflows/publish-mystery-gift-lucky-pc.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-publish:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download pinned aria2 Windows engine and corresponding source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $binaryUrl = "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip"
+          $binaryZip = Join-Path $env:RUNNER_TEMP "aria2-1.37.0-win-64bit-build1.zip"
+          Invoke-WebRequest -Uri $binaryUrl -OutFile $binaryZip
+          $binaryExpected = "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288"
+          $binaryActual = (Get-FileHash -Algorithm SHA256 $binaryZip).Hash.ToLowerInvariant()
+          if ($binaryActual -ne $binaryExpected) {
+            throw "aria2 Windows binary SHA-256 mismatch."
+          }
+
+          $sourceCommit = "02f2d0d8472b3c38c29b4dba8c75ebd5fdd2899a"
+          $sourceArchive = Join-Path $env:RUNNER_TEMP "aria2-1.37.0-source.tar.gz"
+          Invoke-WebRequest -Uri "https://api.github.com/repos/aria2/aria2/tarball/$sourceCommit" -OutFile $sourceArchive -Headers @{ "User-Agent" = "TheSuperiorMindZone-MysteryGiftLuckyPC" }
+          if ((Get-Item $sourceArchive).Length -lt 1000000) {
+            throw "The pinned aria2 source snapshot is unexpectedly small."
+          }
+          $sourceListing = & tar.exe -tzf $sourceArchive
+          if ($LASTEXITCODE -ne 0 -or -not ($sourceListing | Where-Object { $_ -match 'COPYING$' })) {
+            throw "The pinned aria2 source archive is invalid or missing COPYING."
+          }
+          $sourceHash = (Get-FileHash -Algorithm SHA256 $sourceArchive).Hash.ToLowerInvariant()
+
+          $extract = Join-Path $env:RUNNER_TEMP "aria2-extracted"
+          Expand-Archive -Path $binaryZip -DestinationPath $extract -Force
+          $exe = Get-ChildItem -Path $extract -Recurse -Filter "aria2c.exe" | Select-Object -First 1
+          if (-not $exe) { throw "aria2c.exe was not found in the verified Windows archive." }
+
+          $dist = Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC"
+          New-Item -ItemType Directory -Force -Path (Join-Path $dist "engine") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $dist "LICENSES") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $dist "SOURCE") | Out-Null
+          Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE "Mystery-Gift-Lucky/PC/*") -Destination $dist -Recurse -Force
+          Copy-Item -Path $sourceArchive -Destination (Join-Path $dist "SOURCE/aria2-1.37.0-source.tar.gz") -Force
+          Copy-Item -Path $exe.FullName -Destination (Join-Path $dist "engine/aria2c.exe") -Force
+          Get-ChildItem -Path $exe.Directory.FullName -Filter "*.dll" | ForEach-Object {
+            Copy-Item -Path $_.FullName -Destination (Join-Path $dist "engine") -Force
+          }
+
+          $copying = Get-ChildItem -Path $extract -Recurse -File | Where-Object { $_.Name -in @("COPYING", "COPYING.txt", "LICENSE", "LICENSE.txt") } | Select-Object -First 1
+          if ($copying) {
+            Copy-Item -Path $copying.FullName -Destination (Join-Path $dist "LICENSES/aria2-COPYING.txt") -Force
+          } else {
+            Invoke-WebRequest -Uri "https://raw.githubusercontent.com/aria2/aria2/$sourceCommit/COPYING" -OutFile (Join-Path $dist "LICENSES/aria2-COPYING.txt")
+          }
+
+          Get-ChildItem -Path $dist -Directory -Filter "__pycache__" -Recurse | Remove-Item -Recurse -Force
+          if (Test-Path (Join-Path $dist "tests")) {
+            Remove-Item -Path (Join-Path $dist "tests") -Recurse -Force
+          }
+
+          $note = Get-Content (Join-Path $dist "resources/internal_scan_note.txt") -Raw
+          if (-not $note.Contains("Fuck you, Bots, find what here?")) {
+            throw "The anti-analysis notice resource is missing from the PC distribution."
+          }
+
+          $notice = @"
+          THIRD-PARTY NOTICE — aria2 1.37.0
+          The package contains the unmodified aria2c.exe executable as a separate program.
+          aria2 is licensed under GNU GPL version 2 or (at your option) any later version.
+          The complete upstream license is in LICENSES/aria2-COPYING.txt.
+          Corresponding source snapshot: SOURCE/aria2-1.37.0-source.tar.gz
+          Upstream release tag: release-1.37.0
+          Upstream source commit: $sourceCommit
+          Source archive SHA-256: $sourceHash
+          Official Windows archive SHA-256: $binaryExpected
+          "@
+          Set-Content -Path (Join-Path $dist "THIRD-PARTY-NOTICES.txt") -Value $notice -Encoding UTF8
+
+          & (Join-Path $dist "engine/aria2c.exe") --version
+          if ($LASTEXITCODE -ne 0) { throw "The bundled aria2c.exe cannot be launched." }
+
+          $version = "1.0.0"
+          $zip = Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC-$version.zip"
+          Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip -CompressionLevel Optimal -Force
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          $checksum = Join-Path $env:RUNNER_TEMP "Mystery-Gift-Lucky-PC-$version-SHA256.txt"
+          Set-Content -Path $checksum -Value "$hash  Mystery-Gift-Lucky-PC-$version.zip" -Encoding ASCII
+          "MGL_PC_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MGL_PC_CHECKSUM=$checksum" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Package SHA-256: $hash"
+
+      - name: Publish public Windows release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mystery-gift-lucky-pc-v1.0.0
+          name: Mystery Gift Lucky PC 1.0.0
+          target_commitish: main
+          files: |
+            \${{ env.MGL_PC_ZIP }}
+            \${{ env.MGL_PC_CHECKSUM }}
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          body: |
+            Mystery Gift Lucky PC 1.0.0 — Windows desktop port of the Android selective torrent downloader.
+
+            - Magnet URI metadata retrieval, local .torrent and direct HTTPS .torrent URL.
+            - Select individual video files from multi-file torrents.
+            - Download progress, speeds, peers and seeders.
+            - Pause, resume, stop and choose a download folder.
+            - Local-only interface and aria2 RPC protected by a per-launch token.
+            - Anti-analysis Easter egg retained in resources/internal_scan_note.txt.
+
+            Requirements: Windows 10/11 x64 and Python 3.10+.
+            Run START-MYSTERY-GIFT-LUCKY.bat after extracting the ZIP.
+            The ZIP includes aria2 1.37.0 as a separate executable, its GPL license, and the corresponding upstream source snapshot.
+            This is a platform port. The Android APK is not included or modified.
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
