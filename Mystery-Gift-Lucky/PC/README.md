@@ -75,7 +75,7 @@ From this directory:
 - Upstream license: https://github.com/aria2/aria2/blob/master/COPYING
 - Pinned Windows release: https://github.com/aria2/aria2/releases/tag/release-1.37.0
 
-The Windows package keeps aria2 as a separate executable and includes the upstream GPL license text plus the corresponding aria2 1.37.0 source archive in SOURCE/. Both the Windows binary archive and source archive are SHA-256 verified during the build. The Mystery Gift Lucky PC application source is not granted an open-source license by this notice.
+The Windows package keeps aria2 as a separate executable and includes the upstream GPL license text plus the corresponding source snapshot in SOURCE/. The source snapshot is pinned to upstream aria2 1.37.0 commit 02f2d0d8472b3c38c29b4dba8c75ebd5fdd2899a and checked for its source tree and COPYING file during the build. The exact source archive SHA-256 is recorded in THIRD-PARTY-NOTICES.txt. The Mystery Gift Lucky PC application source is not granted an open-source license by this notice.
 
 ---
 © Copyright by The Superior Mind-Zone
